@@ -112,6 +112,8 @@ public class Db2DBHolidaySkipDemo {
         holidayScheduleConfig.setDelay(1000L); // 任务延迟执行deylay毫秒后执行
         holidayScheduleConfig.setPeriod(5000L); //每隔period毫秒执行，如果不设置，只执行一次
         holidayScheduleConfig.addCustomHoliday("2026-06-10");
+		holidayScheduleConfig.skipAllHolidays();
+		
         importBuilder.setScheduleConfig(holidayScheduleConfig);
 		//定时任务配置结束
  

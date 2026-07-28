@@ -51,6 +51,7 @@ public class JobFlowTParrelxtZipFileDownload {
         JobFlowBuilder jobFlowBuilder = new JobFlowBuilder();
         jobFlowBuilder.setJobFlowName("测试流程")
                 .setJobFlowId("测试id");
+		// 设置工作流调度策略
         JobFlowScheduleConfig jobFlowScheduleConfig = new JobFlowScheduleConfig();
 //        jobFlowScheduleConfig.setScheduleDate(TimeUtil.addDateHours(new Date(),2));//2小时后开始执行
         jobFlowScheduleConfig.setScheduleDate(TimeUtil.addDateSeconds(new Date(),5));//5秒后开始执行
