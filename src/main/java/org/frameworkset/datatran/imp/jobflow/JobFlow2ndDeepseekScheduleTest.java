@@ -35,7 +35,7 @@ import org.slf4j.LoggerFactory;
 public class JobFlow2ndDeepseekScheduleTest {
     private static Logger logger = LoggerFactory.getLogger(JobFlow2ndDeepseekScheduleTest.class);
     private static void initDeepseekService(){
-      
+
         HttpRequestProxy.startHttpPools("application.properties");//启动服务
 
     }
@@ -49,7 +49,7 @@ public class JobFlow2ndDeepseekScheduleTest {
         AIPlanAgent planAgent = new AIPlanAgent(new StoreContext().setStoreType(StoreContext.STORE_TYPE_MEMORY).setSessionSize(100));
         planAgent.setAgentName("Deepseek写诗-评价诗词流程")
                 .setAgentId("测试id").setAgentMessage(chatAgentMessage);
-        
+
         HolidayJobFlowScheduleConfig jobFlowScheduleConfig = new HolidayJobFlowScheduleConfig();
         jobFlowScheduleConfig.setDelay(1000L);
         jobFlowScheduleConfig.setFixedRate(true);
@@ -57,7 +57,7 @@ public class JobFlow2ndDeepseekScheduleTest {
         jobFlowScheduleConfig.addCustomHoliday("2026-06-10");//设定某天不执行，可以调用多次添加多天不执行
         jobFlowScheduleConfig.setSkipSunday(true);
         jobFlowScheduleConfig.setSkipSaturday(true);
-        
+
         planAgent.setJobFlowScheduleConfig(jobFlowScheduleConfig);
 
         planAgent.addAgent(new AINodeAgent("模仿李白的风格写一首七律.飞机!").setSystemPrompt("你是一位唐代诗人.").setAgentId("1").setAgentName("Deepseek写诗-评价诗词流程").setAgentOutput(new AgentOutput() {
@@ -76,8 +76,8 @@ public class JobFlow2ndDeepseekScheduleTest {
 
 
         planAgent.chat();
-         
-        
+
+
 
     }
 }

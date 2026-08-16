@@ -29,6 +29,23 @@
 
     <!--
 插入数据sql
+-->
+    <property name="insertSqlerror">
+        <![CDATA[INSERT INTO batchtest ( name, author, content, title, optime, oper, subtitle, collecttime,ipinfo)
+                VALUES (?,  ## 来源dbdemo索引中的 operModule字段
+                        ?, ## 通过datarefactor增加的字段
+                         ?, ## 来源dbdemo索引中的 logContent字段
+                         ?, ## 通过datarefactor增加的字段
+                         ?, ## 来源dbdemo索引中的 logOpertime字段
+                         ?,  ## 来源dbdemo索引中的 logOperuser字段
+                         ?, ## 通过datarefactor增加的字段
+                         ?, ## 通过datarefactor增加的字段
+                         ?) ## 通过datarefactor增加的地理位置信息字段
+]]>
+    </property>
+
+    <!--
+插入数据sql
 {"collecttime":1736736793296,"optime":17367367.3.93,"filePath":"C:/workdir/textdown/师大2021年新生医保（2021年）申报名单-合并-20250111165757-1.txt",
 "hostIp":"10.13.13.188","hostName":"yinbp","fileId":"C:/workdir/textdown/师大2021年新生医保（2021年）申报名单-合并-20250111165757-1.txt","pointer":2247,
 "title":"解放","subtitle":"小康","ipinfo":"{\"country\":\"中国\",\"countryId\":\"CN\",\"region\":\"浙江省\",\"regionId\":\"ZJ\",\"city\":\"杭州市\",\"isp\":\"电信\",\"orinIsp\":\"Chinanet\",\"ispId\":4134,\"ip\":\"115.204.150.34\",\"timeZone\":\"Asia/Shanghai\",\"continentCode\":\"AS\",\"continentName\":\"亚洲\",\"geoPoint\":{\"lon\":120.1612,\"lat\":30.2994}}",

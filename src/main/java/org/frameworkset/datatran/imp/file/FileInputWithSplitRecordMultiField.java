@@ -65,7 +65,7 @@ public class FileInputWithSplitRecordMultiField {
 				
 				properties.put("elasticsearch.serverNames","test");
 				properties.put("test.elasticsearch.rest.hostNames","192.168.137.1:9200");
-				properties.put("test.elasticsearch.showTemplate","true");
+				properties.put("test.elasticsearch.showTemplate","false");
 				properties.put("test.elasticUser","elastic");
 				properties.put("test.elasticPassword","changeme");
 				properties.put("test.elasticsearch.failAllContinue","true");
@@ -147,6 +147,7 @@ public class FileInputWithSplitRecordMultiField {
 				return splitDatas;
 			}
 		});
+		//最终输出到Elasticsearch时，去掉ids和names字段
 		importBuilder.addIgnoreFieldMapping("ids");
 		importBuilder.addIgnoreFieldMapping("names");
 		/**
@@ -160,7 +161,7 @@ public class FileInputWithSplitRecordMultiField {
 //				.setRefreshOption("refresh")//可选项，null表示不实时刷新，importBuilder.setRefreshOption("refresh");表示实时刷新
 		//elasticsearchOutputConfig.setEsIdField("log_id");//设置文档主键，不设置，则自动产生文档id
 
-		elasticsearchOutputConfig.setDebugResponse(false);//设置是否将每次处理的reponse打印到日志文件中，默认false
+		elasticsearchOutputConfig.setDebugResponse(true);//设置是否将每次处理的reponse打印到日志文件中，默认false
 		elasticsearchOutputConfig.setDiscardBulkResponse(false);//设置是否需要批量处理的响应报文，不需要设置为false，true为需要，默认false
 		/**
 		 elasticsearchOutputConfig.setEsIdGenerator(new EsIdGenerator() {
@@ -178,7 +179,7 @@ public class FileInputWithSplitRecordMultiField {
 
 		importBuilder.setUseJavaName(true) //可选项,将数据库字段名称转换为java驼峰规范的名称，true转换，false不转换，默认false，例如:doc_id -> docId
 				.setPrintTaskLog(true) //可选项，true 打印任务执行日志（耗时，处理记录数） false 不打印，默认值false
-				.setBatchSize(10);  //可选项,批量导入es的记录数，默认为-1，逐条处理，> 0时批量处理
+				.setBatchSize(1000);  //可选项,批量导入es的记录数，默认为-1，逐条处理，> 0时批量处理
 
 	    
 		/**
@@ -196,7 +197,7 @@ public class FileInputWithSplitRecordMultiField {
 		 */
 		importBuilder.setParallel(true);//设置为多线程并行批量导入,false串行
 		importBuilder.setQueue(10);//设置批量导入线程池等待队列长度
-		importBuilder.setThreadCount(50);//设置批量导入线程池工作线程数量
+		importBuilder.setThreadCount(10);//设置批量导入线程池工作线程数量
 		importBuilder.setContinueOnError(true);//任务出现异常，是否继续执行作业：true（默认值）继续执行 false 中断作业执行
 
 		importBuilder.setExportResultHandler(new ExportResultHandler<String>() {

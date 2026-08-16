@@ -56,8 +56,8 @@ public class AIAgentJobFlow2ndDeepseekTest {
         properties.put("deepseek.http.maxTotal","200");
         properties.put("deepseek.http.defaultMaxPerRoute","100");
         properties.put("deepseek.http.modelType","deepseek");
-        
-        
+
+
         properties.put("tool.http.hosts","127.0.0.1:8080");///设置tool服务地址
         properties.put("tool.http.apiKeyId","17689048891086XsDsJVgwiQcmKhOdh23DX4NT");//设置apiKey
         properties.put("tool.http.timeoutSocket","60000");
@@ -79,8 +79,8 @@ public class AIAgentJobFlow2ndDeepseekTest {
         JobFlowScheduleConfig jobFlowScheduleConfig = new JobFlowScheduleConfig();
         jobFlowScheduleConfig.setExecuteOneTime(true);
         jobFlowBuilder.setJobFlowScheduleConfig(jobFlowScheduleConfig);
-        
-         
+
+
         /**
          * 1.构建第一个任务节点：单任务节点 写诗
          */
@@ -106,10 +106,10 @@ public class AIAgentJobFlow2ndDeepseekTest {
                 jobFlowNodeExecuteContext.addJobFlowContextData("shi", serverEvent.getData());
                 return serverEvent;
             }
-                
+
         };
-      
-         
+
+
         /**
          * 2 将第一个节点添加到工作流构建器
          */
@@ -166,7 +166,7 @@ public class AIAgentJobFlow2ndDeepseekTest {
 //                        .addArrayParameter("params","subuser","string","城市或者地州, 例如：上海市")
 
 
-               
+
                 AIAgent aiAgent = new AIAgent();
                 aiAgent.registTool(functionToolDefine);
                 ServerEvent serverEvent = aiAgent.chat("deepseek", chatAgentMessage);
@@ -179,11 +179,11 @@ public class AIAgentJobFlow2ndDeepseekTest {
          * 4 将第工具调用节点添加到工作流构建器
          */
         jobFlowBuilder.addJobFlowNodeBuilder(jobFlowNodeBuilder);
-        
+
         //构建和运行与Deepseek通话流程
         JobFlow jobFlow = jobFlowBuilder.build();
         jobFlow.start();
-        
+
 
     }
 }

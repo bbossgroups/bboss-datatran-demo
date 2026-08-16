@@ -216,7 +216,36 @@ CREATE TABLE
          ]]>
     </property>
 
+    <!--    插入员工数据到临时表-->
+    <property name="insertEmployee">
+        <![CDATA[
+        insert into TF_FEISHU_EMPLOYEE_TEMP(EMPLOYEE_CODE,ALLOCATION_CODE,EMPLOYEE_TYPE,EMPLOYEE_NAME,GENDER,BIRTH_DATE,COMPANY_SERVICE_START,HIRE_DATE,FIRST_WORK_DATE,PROBATION_END_DATE,COMPANY_SERVICE_YEARS,EMAIL)
+        values (#[employeeCode],#[allocationCode],#[employeeType],#[employeeName],#[gender],#[birthDate],#[companyServiceStart],#[hireDate],#[firstWorkDate],#[probationEndDate],#[companyServiceYears],#[email])
+         ]]>
+    </property>
 
+    <!--    读取员工表数据-->
+    <property name="readEmployee">
+        <![CDATA[
+            select * from TF_FEISHU_EMPLOYEE
+         ]]>
+    </property>
 
+    <!--    插入飞书发送卡片消息数据-->
+    <property name="insertFeishuCardMessage">
+        <![CDATA[
+            insert into TF_FEISHU_CARD_MSG(log_id,user_id,card_type,send_time,send_content,back_message,year,month,day,status)
+            values (#[logId],#[userId],#[cardType],#[sendTime],#[sendContent],#[backMessage],#[year],#[month],#[day],#[status])
+        ]]>
+    </property>
+
+    <!--    读取飞书发送卡片消息数据-->
+    <property name="readSendCardMsg">
+        <![CDATA[
+            select * from TF_FEISHU_CARD_MSG
+            WHERE send_time > #[send_time]
+            ORDER BY send_time ASC
+         ]]>
+    </property>
 
 </properties>
