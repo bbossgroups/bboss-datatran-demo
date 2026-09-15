@@ -203,7 +203,7 @@ configure(allprojects) { project ->
 		api(
 			[group: 'org.apache.logging.log4j', name: 'log4j-api', version: log4j2_version, transitive: false],
 	        [group: 'org.apache.logging.log4j', name: 'log4j-core', version: log4j2_version, transitive: false],        
-			[group: 'org.apache.logging.log4j', name: 'log4j-slf4j-impl', version: log4j2_version, transitive: true],
+			[group: 'org.apache.logging.log4j', name: 'log4j-slf4j2-impl', version: log4j2_version, transitive: true],
 		)
 		api(
 				[group: 'com.bbossgroups.plugins', name: 'bboss-datatran-jdbc', version: bboss_es_version, transitive: true],
@@ -215,6 +215,15 @@ configure(allprojects) { project ->
                 [group: 'com.github.housepower', name: 'clickhouse-native-jdbc-shaded', version: "${clickhouse_verion}", transitive: true],
 
         )
+        api 'com.douyin.openapi:douyin-sdk:1.0.8'
+        api ('io.agentscope:agentscope-harness:2.0.1') {
+            exclude group: 'log4j', module: 'log4j'
+            exclude group: 'org.slf4j', module: 'slf4j-log4j12'
+        }
+        api ('io.agentscope:agentscope-extensions-model-dashscope:2.0.1') {
+            exclude group: 'log4j', module: 'log4j'
+            exclude group: 'org.slf4j', module: 'slf4j-log4j12'
+        }
         api (
                 [group: 'com.bbossgroups.plugins', name: 'bboss-datatran-rocketmq', version: bboss_es_version, transitive: true],
         ){

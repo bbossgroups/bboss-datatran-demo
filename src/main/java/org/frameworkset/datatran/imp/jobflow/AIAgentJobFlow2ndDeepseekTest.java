@@ -88,12 +88,11 @@ public class AIAgentJobFlow2ndDeepseekTest {
             @Override
             public Object call(JobFlowNodeExecuteContext jobFlowNodeExecuteContext) throws Exception {
 
-                List<Map<String, Object>> session = new ArrayList<>();
+               
                 ChatAgentMessage chatAgentMessage = new ChatAgentMessage()
                         .setSystemPrompt("你是一位唐代诗人.")
                         .setPrompt("模仿李白的风格写一首七律.飞机!")
-                        .setSessionSize(50)
-                        .setSessionMemory(session)
+                         
                         .setModel("deepseek-chat")
                         .setMaxTokens(4096L);
 
