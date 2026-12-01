@@ -48,12 +48,15 @@ import java.util.Map;
  */
 public class Custom2CustomAsynDemo {
 	private static Logger logger = LoggerFactory.getLogger(Custom2CustomAsynDemo.class);
-	public static void main(String[] args){
+	public static void main(String[] args) throws InterruptedException {
 
 
 		ImportBuilder importBuilder = new ImportBuilder() ;
 		importBuilder.setBatchSize(10);
+		importBuilder.setFetchSize(10);
+		//定义自定义输入插件配置
 		CustomInputConfig customInputConfig = new CustomInputConfig();
+		//设置异步数据生成器
 		customInputConfig.setCustomAsynDataGenerator(new CustomAsynDataGenerator());
 		importBuilder.setInputConfig(customInputConfig);
         //自己处理数据
@@ -78,12 +81,7 @@ public class Custom2CustomAsynDemo {
 				.setPrintTaskLog(true) //可选项，true 打印任务执行日志（耗时，处理记录数） false 不打印，默认值false
 				;  //可选项,批量导入es的记录数，默认为-1，逐条处理，> 0时批量处理
 
-		//定时任务配置，
-		importBuilder.setFixedRate(false)//参考jdk timer task文档对fixedRate的说明
-//					 .setScheduleDate(date) //指定任务开始执行时间：日期
-				.setDeyLay(1000L) // 任务延迟执行deylay毫秒后执行
-				.setPeriod(1000L * 60); //每隔period毫秒执行，如果不设置，只执行一次
-		//定时任务配置结束
+
 //
 //		//设置任务执行拦截器，可以添加多个，定时任务每次执行的拦截器
 		importBuilder.addCallInterceptor(new CallInterceptor() {
@@ -147,17 +145,22 @@ public class Custom2CustomAsynDemo {
 
 
 		});
-		/**
-		 * 执行数据库表数据导入es操作
-		 */
-		DataStream dataStream = importBuilder.builder();
-		dataStream.execute();//执行导入操作
+		//启动数据导入任务
+		Thread dataStreamThread = new Thread(new Runnable() {
+			@Override
+			public void run() {
+				DataStream dataStream = importBuilder.builder();
+				dataStream.execute();//执行导入操作
+			}
+		});
+		dataStreamThread.start();
+	 
 		
 		//模拟异步生成数据
 		Thread dataGenThread = new Thread(new Runnable() {
 			@Override
 			public void run() {
-				int count = 100;
+				int count = 0;
 				do{
 					List<Map<String, Object>> datas = new ArrayList<>();
 					for(int i = 0;i < 1000;i ++){
@@ -185,7 +188,9 @@ public class Custom2CustomAsynDemo {
 					}
 				}while (true);
 			}
-		});
+		},"dataGenThread");
 		dataGenThread.start();
+		
+		dataStreamThread.join();
 	}
 }

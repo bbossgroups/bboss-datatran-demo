@@ -1,14 +1,7 @@
 package org.frameworkset.datatran.imp.file;
 
-import com.frameworkset.common.poolman.ConfigSQLExecutor;
-import com.frameworkset.common.poolman.util.DBConf;
-import com.opencsv.CSVParser;
-import com.opencsv.CSVParserBuilder;
-import com.opencsv.CSVReader;
-import com.opencsv.CSVReaderBuilder;
-import com.opencsv.exceptions.CsvValidationException;
+import com.frameworkset.util.SimpleStringUtil;
 import net.schmizz.sshj.sftp.RemoteResourceInfo;
-import org.apache.commons.lang3.StringUtils;
 import org.frameworkset.bulk.*;
 import org.frameworkset.spi.assemble.PropertiesContainer;
 import org.frameworkset.tran.*;
@@ -16,6 +9,7 @@ import org.frameworkset.tran.config.ImportBuilder;
 import org.frameworkset.tran.context.Context;
 import org.frameworkset.tran.context.ImportContext;
 import org.frameworkset.tran.ftp.FtpConfig;
+import org.frameworkset.tran.input.csv.CSVFileConfig;
 import org.frameworkset.tran.input.file.FileConfig;
 import org.frameworkset.tran.input.file.FileFilter;
 import org.frameworkset.tran.input.file.FilterFileInfo;
@@ -28,9 +22,10 @@ import org.frameworkset.tran.metrics.job.MetricsConfig;
 import org.frameworkset.tran.plugin.custom.output.CustomOutPutContext;
 import org.frameworkset.tran.plugin.custom.output.CustomOutPutV1;
 import org.frameworkset.tran.plugin.custom.output.CustomOutputConfig;
-import org.frameworkset.tran.plugin.db.output.DBOutputConfig;
+import org.frameworkset.tran.plugin.file.input.CSVFileInputConfig;
 import org.frameworkset.tran.plugin.file.input.FileInputConfig;
 import org.frameworkset.tran.plugin.metrics.output.ETLMetrics;
+import org.frameworkset.tran.record.FieldMappingManager;
 import org.frameworkset.tran.schedule.CallInterceptor;
 import org.frameworkset.tran.schedule.ImportIncreamentConfig;
 import org.frameworkset.tran.schedule.TaskContext;
@@ -40,13 +35,9 @@ import org.frameworkset.util.beans.ObjectHolder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.text.DateFormat;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
@@ -54,7 +45,7 @@ import java.util.*;
 
 public class UserBehaviorJob {
 
-    private static Logger logger = LoggerFactory.getLogger(UserBehaviorJob.class);
+    private static Logger logger = LoggerFactory.getLogger(CSVUserBehaviorJob.class);
 
     private static final String JOB_ID = "JOB_USER_BEHAVIOR_JOB_ID";
     private static final String JOB_NAME = "JOB_USER_BEHAVIOR_JOB_NAME";
@@ -71,10 +62,6 @@ public class UserBehaviorJob {
 
     private int maxFilesThreshold;
 
-    private static final CSVParser CSV_PARSER = new CSVParserBuilder()
-            .withSeparator(',')
-            .withQuoteChar('"')
-            .build();
 
 
     private void initFtpConfigParam() {
@@ -89,7 +76,7 @@ public class UserBehaviorJob {
         prefix = propertiesContainer.getSystemEnvProperty(job+".file.prefix");
         threadCount = propertiesContainer.getIntSystemEnvProperty(job+".threadCount",5);
         queue = propertiesContainer.getIntSystemEnvProperty(job+".queue",10);
-        maxFilesThreshold = propertiesContainer.getIntSystemEnvProperty(job+".maxFilesThreshold", 10);
+        maxFilesThreshold = propertiesContainer.getIntSystemEnvProperty(job+".maxFilesThreshold", 5);
     }
 
     public static void main(String[] args) {
@@ -109,7 +96,7 @@ public class UserBehaviorJob {
         importBuilder.setFlushInterval(10000l);
         FileInputConfig config = new FileInputConfig();
         config.setScanNewFileInterval(10000L);//每隔半1分钟扫描ftp目录下是否有最新ftp文件信息，采集完成或已经下载过的文件不会再下载采集
-        config.setMaxFilesThreshold(maxFilesThreshold);
+        config.setMaxFilesThreshold(1);
         /**
          * 备份采集完成文件
          * true 备份
@@ -132,25 +119,31 @@ public class UserBehaviorJob {
 //        config.setBackupSuccessFileLiveTime( 10 * 60l);
         FtpConfig ftpConfig = new FtpConfig().setFtpIP("172.24.176.18").setFtpPort(22)
                 .setFtpUser("wsl").setFtpPassword("123456").setDownloadWorkThreads(4).setTransferProtocol(FtpConfig.TRANSFER_PROTOCOL_SFTP)
-                .setRemoteFileDir("/mnt/c/sss/sss/21_sss/数据分析/1000").setSocketTimeout(600000L)
+                .setRemoteFileDir("/mnt/c/data/gd").setSocketTimeout(600000L)
                 .setConnectTimeout(600000L);
-        
-        config.addConfig(new FileConfig().setFtpConfig(ftpConfig)
-                .setFileFilter(new FileFilter() {//指定ftp文件筛选规则
+        FileConfig csvFileConfig = new FileConfig();
+        csvFileConfig.setFieldSplit(",");
+        csvFileConfig.setFtpConfig(ftpConfig);
+        csvFileConfig.setFileFilter(new FileFilter() {//指定ftp文件筛选规则
                     @Override
                     public boolean accept(FilterFileInfo fileInfo, //Ftp文件名称
                                           FileConfig fileConfig) {
                         String name = fileInfo.getFileName();
-                        //判断是否采集文件数据，返回true标识采集，false 不采集，xxxxx.csv
-                        boolean nameMatch = name.startsWith("xxxxx");
+                        //判断是否采集文件数据，返回true标识采集，false 不采集，business_fans_mobile_20250815_QL.csv
+                        boolean nameMatch = name.startsWith("gio_kd_to_chnl_public_platform") ;
                         if(nameMatch){
-                            
+
                             /**
                              * 采集1分钟之前生成的FTP文件,本地未采集完的文件继续采集
                              */
                             Object fileObject = fileInfo.getFileObject();
                             if(fileObject instanceof RemoteResourceInfo) {
                                 RemoteResourceInfo remoteResourceInfo = (RemoteResourceInfo) fileObject;
+                                long size = remoteResourceInfo.getAttributes().getSize();
+                                if(size > 0){
+                                    return false;
+                                }
+
                                 long mtime = remoteResourceInfo.getAttributes().getMtime()*1000;
                                 long interval = System.currentTimeMillis() - mtime;
                                 if(interval > 100000){
@@ -167,9 +160,10 @@ public class UserBehaviorJob {
                             return false;
                         }
                     }
-                })
-                .setSourcePath("c:/data/csv/ai")//指定目录
-        );
+                }).setSourcePath("c:/data/gddown")//指定目录
+                .setMaxCellIndexMatchesFailedPolicy(FieldMappingManager.MAX_CELL_INDEX_MATCHES_FAILED_POLICY_WARN_USENULLVALUE);
+                
+        config.addConfig(csvFileConfig);
         config.setEnableMeta(true);
 //		config.setJsondata(true);
         importBuilder.setInputConfig(config);
@@ -221,9 +215,11 @@ public class UserBehaviorJob {
              */
             @Override
             public void handleData(CustomOutPutContext customOutPutContext) {
-                
+                customOutPutContext.getDatas().forEach(data -> {
+                    logger.info(SimpleStringUtil.object2json( data.getDatas()));
+                });
             }
- 
+
         });
         importBuilder.setOutputConfig(customOutputConfig);
 
@@ -232,50 +228,50 @@ public class UserBehaviorJob {
         importBuilder.setUseDefaultMapData(false);
         this.setImportStartAction(importBuilder, objectHolder);
         this.setImportEndAction(importBuilder, objectHolder);
-       
+        //字段映射
+//        csvFileConfig.setSkipHeaderLines(200000);//跳过200000行数据
+        csvFileConfig.addCellMapping(0, "EVENT_KEY");
+        csvFileConfig.addCellMapping(1, "EVENT_TIME");
+        csvFileConfig.addCellMapping(2, "USER");
+        csvFileConfig.addCellMapping(3, "ATTRIBUTES");
+        csvFileConfig.addCellMapping(4, "REFERRER_DOMAIN");
+        csvFileConfig.addCellMapping(5, "COUNTRY_CODE");
+        csvFileConfig.addCellMapping(6, "COUNTRY_NAME");
+        csvFileConfig.addCellMapping(7, "REGION");
+        csvFileConfig.addCellMapping(8, "CITY");
+        csvFileConfig.addCellMapping(9, "BROWSER_VERSION");
+        csvFileConfig.addCellMapping(10, "OS_VERSION");
+        csvFileConfig.addCellMapping(11, "DEVICE_BRAND");
+        csvFileConfig.addCellMapping(12, "DEVICE_MODEL");
+        csvFileConfig.addCellMapping(13, "RESOLUTION");
+        csvFileConfig.addCellMapping(14, "IP");
+        csvFileConfig.addCellMapping(15, "USER_AGENT");
+        csvFileConfig.addCellMapping(16, "NOTEXIST");
+
+
+
         importBuilder.setDataRefactor(new DataRefactor() {
             public void refactor(Context context) throws Exception {
-                String message = (String) context.getValue("@message");
-                if (StringUtils.isBlank(message)) {
-                    context.setDrop(true);
-                    return;
-                }
 
 //                String[] messageArr = message.split(",");
 //                String[] messageArr = CSV_PARSER.parseLine(message);
                 // 替换原 CSV_PARSER 使用方式
-                String[] messageArr;
-                try (CSVReader reader = new CSVReaderBuilder(new StringReader(message))
-                        .withCSVParser(CSV_PARSER) // 复用已定义的 CSV_PARSER
-                        .build()) {
-                    messageArr = reader.readNext();
-                } catch (IOException | CsvValidationException e) {
-                    logger.warn("Failed to parse CSV line: {}", message, e);
-                    context.setDrop(true);
-                    return;
-                }
 
-                // 添加字段校验逻辑
-                if (messageArr.length < 15) {
-                    logger.warn("Invalid CSV line: {}", message);
-                    context.setDrop(true);
-                    return;
-                }
-                String mobile = messageArr[2];
+                String mobile = context.getStringValue("USER");
                 // 列字段不导入
                 if ("user".equals(mobile)) {
-                    logger.warn("列字段: {}", message);
+                    logger.warn("列字段: {}", mobile);
                     context.setDrop(true);
                     return;
                 }
                 // 无效号码不导入
                 if (mobile != null && mobile.contains("-")) {
-                    logger.warn("无效号码: {}", message);
+                    logger.warn("无效号码: {}", mobile);
                     context.setDrop(true);
                     return;
                 }
-                String eventKey = messageArr[0];
-                if("xcxsearchEventClick".equals(eventKey)) { //小 
+                String eventKey = context.getStringValue("EVENT_KEY");
+                if("xcxsearchEventClick".equals(eventKey)) { //小程序搜索，号码需要特殊处理
                     mobile = new String(Base64.getDecoder().decode(mobile), StandardCharsets.UTF_8);
 //                    AES aes = SecureUtil.aes(aesKey.getBytes(StandardCharsets.UTF_8));
 //                    mobile = Base64.getEncoder().encodeToString(aes.encrypt(mobile));
@@ -287,7 +283,7 @@ public class UserBehaviorJob {
 //                }
                 
                 // 使用自定义格式化器解析时间字符串
-                String text = messageArr[1];
+                String text = context.getStringValue("EVENT_TIME");;
                 DateTimeFormatter formatter = null;
                 DateFormat hourFormateMeta = null;
                 if(text != null && text.length() > 25) {
@@ -308,22 +304,21 @@ public class UserBehaviorJob {
                 context.addFieldValue("COLLECT_TIME", now);
                 context.addFieldValue("CREATE_TIME", now);
                 context.addFieldValue("UPDATE_TIME", now);
-                context.addFieldValue("EVENT_KEY", eventKey);
                 context.addFieldValue("EVENT_TIME", eventTime);
                 context.addFieldValue("USER", mobile);
-                context.addFieldValue("ATTRIBUTES", messageArr[3]);
-                context.addFieldValue("REFERRER_DOMAIN", messageArr[4]);
-                context.addFieldValue("COUNTRY_CODE", messageArr[5]);
-                context.addFieldValue("COUNTRY_NAME", messageArr[6]);
-                context.addFieldValue("REGION", messageArr[7]);
-                context.addFieldValue("CITY", messageArr[8]);
-                context.addFieldValue("BROWSER_VERSION", messageArr[9]);
-                context.addFieldValue("OS_VERSION", messageArr[10]);
-                context.addFieldValue("DEVICE_BRAND", messageArr[11]);
-                context.addFieldValue("DEVICE_MODEL", messageArr[12]);
-                context.addFieldValue("RESOLUTION", messageArr[13]);
-                context.addFieldValue("IP", messageArr[14]);
-                context.addFieldValue("USER_AGENT", messageArr[15]);
+//                context.addFieldValue("ATTRIBUTES", messageArr[3]);
+//                context.addFieldValue("REFERRER_DOMAIN", messageArr[4]);
+//                context.addFieldValue("COUNTRY_CODE", messageArr[5]);
+//                context.addFieldValue("COUNTRY_NAME", messageArr[6]);
+//                context.addFieldValue("REGION", messageArr[7]);
+//                context.addFieldValue("CITY", messageArr[8]);
+//                context.addFieldValue("BROWSER_VERSION", messageArr[9]);
+//                context.addFieldValue("OS_VERSION", messageArr[10]);
+//                context.addFieldValue("DEVICE_BRAND", messageArr[11]);
+//                context.addFieldValue("DEVICE_MODEL", messageArr[12]);
+//                context.addFieldValue("RESOLUTION", messageArr[13]);
+//                context.addFieldValue("IP", messageArr[14]);
+//                context.addFieldValue("USER_AGENT", messageArr[15]);
                 String filePath = (String)context.getMetaValue("filePath");
                 context.addFieldValue("filePath",filePath);
                 context.addFieldValue("ftpDir",context.getMetaValue("ftpDir"));
@@ -339,10 +334,10 @@ public class UserBehaviorJob {
 //		//设置任务执行拦截器结束，可以添加多个
         //增量配置开始 只适用于数据库采集
 //        importBuilder.setLastValueColumn("MOBILE");//手动指定数字增量查询字段，默认采用上面设置的sql语句中的增量变量名称作为增量查询字段的名称，指定以后就用指定的字段
-		//importBuilder.setDateLastValueColumn("EVENT_TIME");//手动指定日期增量查询字段，默认采用上面设置的sql语句中的增量变量名称作为增量查询字段的名称，指定以后就用指定的字段
+        //importBuilder.setDateLastValueColumn("EVENT_TIME");//手动指定日期增量查询字段，默认采用上面设置的sql语句中的增量变量名称作为增量查询字段的名称，指定以后就用指定的字段
         //importBuilder.setFromFirst(false);//setFromfirst(false)，如果作业停了，作业重启后从上次截止位置开始采集数据，
         //setFromfirst(true) 如果作业停了，作业重启后，重新开始采集数据
-        importBuilder.setLastValueStorePath("C:/data/cvs/"+JOB_ID+"_import");//todo 推荐绝对路径 记录上次采集的增量字段值的文件路径，作为下次增量（或者重启后）采集数据的起点，不同的任务这个路径要不一样
+        importBuilder.setLastValueStorePath("C:/data/csv/"+JOB_ID+"_csvimport");//todo 推荐绝对路径 记录上次采集的增量字段值的文件路径，作为下次增量（或者重启后）采集数据的起点，不同的任务这个路径要不一样
 //		importBuilder.setLastValueStoreTableName("logs");//记录上次采集的增量字段值的表，可以不指定，采用默认表名increament_tab
         importBuilder.setLastValueType(ImportIncreamentConfig.NUMBER_TYPE);//如果没有指定增量查询字段名称，则需要指定字段类型：ImportIncreamentConfig.NUMBER_TYPE 数字类型
         // 或者ImportIncreamentConfig.TIMESTAMP_TYPE 日期类型
@@ -421,7 +416,7 @@ public class UserBehaviorJob {
                 }
             }
         });
- 
+
 
         //添加批量处理执行拦截器，可以通过addBulkInterceptor方法添加多个拦截器
         /**
@@ -434,10 +429,10 @@ public class UserBehaviorJob {
                 List<UserBehaviorMetric> taskMetricList4Insert = new ArrayList<>();
                 List<UserBehaviorMetric> taskMetricList4Update = new ArrayList<>();
                 Object objData = null;
-                
+
                 BulkResult bulkResult = new BulkResult();//构建批处理操作结果对象
                 try {
-                    
+
                     // todo 打印耗时
                 } catch (Exception e) {
                     //如果执行出错，则将错误信息设置到结果中
@@ -529,5 +524,6 @@ public class UserBehaviorJob {
                 }
             }
         });
+
     }
 }
