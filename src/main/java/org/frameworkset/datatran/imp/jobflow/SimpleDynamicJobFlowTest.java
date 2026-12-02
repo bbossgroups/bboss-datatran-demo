@@ -50,30 +50,7 @@ public class SimpleDynamicJobFlowTest {
         jobFlowScheduleConfig.setExecuteOneTime(true);
         jobFlowScheduleConfig.setExecuteOneTimeSyn(true);
         jobFlowBuilder.setJobFlowScheduleConfig(jobFlowScheduleConfig);
-
-        jobFlowBuilder.addJobFlowListener(new JobFlowListener() {
-            @Override
-            public void beforeStart(JobFlow jobFlow) {
-                
-            }
-
-            @Override
-            public void beforeExecute(JobFlowExecuteContext jobFlowExecuteContext) {
-
-            }
-
-            @Override
-            public void afterExecute(JobFlowExecuteContext jobFlowExecuteContext, Throwable throwable) {
-                logger.info(SimpleStringUtil.object2json(jobFlowExecuteContext.getJobFlowMetrics()));
-                logger.info(SimpleStringUtil.object2json(jobFlowExecuteContext.getJobFlowStaticContext()));
-
-            }
-
-            @Override
-            public void afterEnd(JobFlow jobFlow) {
-                
-            }
-        });
+ 
 
         /**
          * 作为测试用例，所有的作业工作流流程节点共用一个作业定义
@@ -124,22 +101,7 @@ public class SimpleDynamicJobFlowTest {
          * 2.构建第二个任务节点：并行任务节点
          */
         ParrelJobFlowNodeBuilder parrelJobFlowNodeBuilder = new ParrelJobFlowNodeBuilder("2","ParrelJobFlowNode");
-        parrelJobFlowNodeBuilder.addJobFlowNodeListener(new JobFlowNodeListener() {
-            @Override
-            public void beforeExecute(JobFlowNodeExecuteContext jobFlowNodeExecuteContext) {
-
-            }
-
-            @Override
-            public void afterExecute(JobFlowNodeExecuteContext jobFlowNodeExecuteContext, Throwable throwable) {
-                logger.info(SimpleStringUtil.object2json(jobFlowNodeExecuteContext.getJobFlowNodeStaticContext()));
-            }
-
-            @Override
-            public void afterEnd(JobFlowNode jobFlowNode) {
-
-            }
-        });
+        
  
         parrelJobFlowNodeBuilder.setTriggerScriptAPI(new TriggerScriptAPI() {
 			@Override
