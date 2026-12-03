@@ -123,22 +123,7 @@ public class SimpleDynamicJobFlowTest {
 				 * 2.3 为第二个并行任务节点添加第三个串行复杂流程子任务
 				 */
 				SequenceJobFlowNodeBuilder comJobFlowNodeBuilder = new SequenceJobFlowNodeBuilder("ParrelJobFlowNode-2-3","SequenceJobFlowNode");
-				comJobFlowNodeBuilder.addJobFlowNodeListener(new JobFlowNodeListener() {
-					@Override
-					public void beforeExecute(JobFlowNodeExecuteContext jobFlowNodeExecuteContext) {
-						
-					}
-					
-					@Override
-					public void afterExecute(JobFlowNodeExecuteContext jobFlowNodeExecuteContext, Throwable throwable) {
-						logger.info(SimpleStringUtil.object2json(jobFlowNodeExecuteContext.getJobFlowNodeStaticContext()));
-					}
-					
-					@Override
-					public void afterEnd(JobFlowNode jobFlowNode) {
-						
-					}
-				});
+				
 				comJobFlowNodeBuilder.setDynamicNodeBuilder(new DynamicNodeBuilder() {
 					@Override
 					public void nodeBuilder(JobFlowNodeExecuteContext jobFlowNodeExecuteContext) {
