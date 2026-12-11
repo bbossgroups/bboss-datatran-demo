@@ -15,7 +15,11 @@ package org.frameworkset.tran.metrics;
  * limitations under the License.
  */
 
+import org.frameworkset.elasticsearch.ElasticSearchHelper;
 import org.frameworkset.elasticsearch.bulk.*;
+import org.frameworkset.elasticsearch.client.ClientInterface;
+import org.frameworkset.elasticsearch.entity.ESAggDatas;
+import org.frameworkset.elasticsearch.entity.SingleLongAggHit;
 import org.frameworkset.tran.metrics.entity.KeyMetric;
 import org.frameworkset.tran.metrics.entity.MapData;
 import org.frameworkset.tran.metrics.entity.MetricKey;
@@ -23,6 +27,7 @@ import org.frameworkset.tran.metrics.job.KeyMetricBuilder;
 import org.frameworkset.tran.metrics.job.Metrics;
 import org.frameworkset.tran.metrics.job.MetricsConfig;
 import org.frameworkset.tran.metrics.job.builder.MetricBuilder;
+import org.frameworkset.util.concurrent.IntegerCount;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,6 +47,25 @@ import static java.lang.Thread.sleep;
 public class TestTimeMetrics {
 	private static Logger logger = LoggerFactory.getLogger(TestTimeMetrics.class);
 	public static void main(String[] args){
+		//指标计算
+		metrics(  );
+		//稽核数据
+//		staticcount();
+	}
+	
+	public static void staticcount(){
+		
+		ClientInterface clientInterface = ElasticSearchHelper.getConfigRestClientUtil("dsl2ndSqlFile.xml");
+		Map params = null;//单值聚合统计条件参数
+		//一行代码，执行服务基数统计
+		ESAggDatas<SingleLongAggHit> response = clientInterface.searchAgg("vops-testtimekeymetrics/_search","sumCount",params,SingleLongAggHit.class,"total_count");
+		SingleLongAggHit aggHitList = response.getSingleAggData();
+		long value = aggHitList.getValue();
+		long totalSize = response.getTotalSize();//总访问量
+		
+		logger.info("Elasticsearch testtimekeymetrics总记录数：{}",value);
+	}
+	public static void metrics(  ){
 		String javaversion = System.getProperty("java.version");
 		//定义Elasticsearch数据入库BulkProcessor批处理组件构建器
 		BulkProcessorBuilder bulkProcessorBuilder = new BulkProcessorBuilder();
@@ -57,6 +81,7 @@ public class TestTimeMetrics {
 				.setBulkRejectMessage("detail bulkprocessor")//bulk处理操作被每被拒绝WarnMultsRejects次（1000次），在日志文件中输出拒绝告警信息提示前缀
 				.setElasticsearch("default")//指定明细Elasticsearch集群数据源名称，bboss可以支持多数据源
 				.setFilterPath(BulkConfig.ERROR_FILTER_PATH)
+				.setRefresh("true")
 				.addBulkInterceptor(new BulkInterceptor() {
 					public void beforeBulk(BulkCommand bulkCommand) {
 
@@ -118,6 +143,9 @@ public class TestTimeMetrics {
 					esData.put("dataTime", testKeyMetric.getDataTime());
 					esData.put("hour", testKeyMetric.getDayHour());
 					esData.put("minute", testKeyMetric.getMinute());
+					esData.put("year", testKeyMetric.getYear());
+					esData.put("month", testKeyMetric.getMonth());					
+					esData.put("week", testKeyMetric.getWeek());
 					esData.put("day", testKeyMetric.getDay());
 					esData.put("metric", testKeyMetric.getMetric());
 					esData.put("name", testKeyMetric.getName());
@@ -132,16 +160,12 @@ public class TestTimeMetrics {
 
 		long startTime = System.currentTimeMillis();
 		long times = 2l * 60l * 1000l;
+		IntegerCount integerCount = new IntegerCount();
 		//模拟并发（10线程）产生数据，并持续运行10分钟
 		Runnable runnable = new Runnable() {
 			@Override
 			public void run() {
-				DateFormat yearFormat = MetricsConfig.getYearFormat();
-				DateFormat monthFormat = MetricsConfig.getMonthFormat();
-				DateFormat weekFormat = MetricsConfig.getWeekFormat();
-				DateFormat dayFormat = MetricsConfig.getDayFormat();
-				DateFormat hourFormat = MetricsConfig.getHourFormat();
-				DateFormat minuteFormat = MetricsConfig.getMinuteFormat();
+				 
 				while(true) {
 					for (int i = 0; i < 1590; i++) {
 						MapData<Map> mapData = new MapData<>();
@@ -149,13 +173,9 @@ public class TestTimeMetrics {
 						Map<String, String> data = new LinkedHashMap<>();
 						data.put("name", "Jack_" + i);
 						mapData.setData(data);
-						mapData.setDayFormat(dayFormat);
-						mapData.setHourFormat(hourFormat);
-						mapData.setMinuteFormat(minuteFormat);
-						mapData.setYearFormat(yearFormat);
-						mapData.setMonthFormat(monthFormat);
-						mapData.setWeekFormat(weekFormat);
+				 
 						keyMetrics.map(mapData);
+						integerCount.increament();
 					}
 					try {
 						sleep(1000l);
@@ -183,8 +203,12 @@ public class TestTimeMetrics {
 				e.printStackTrace();
 			}
 		});
-
+		logger.info("总记录数：{}",integerCount.getTotalCount());
 		//强制刷指标数据
 		keyMetrics.forceFlush(true,true);
+		
+		keyMetrics.stopMetrics();
+		bulkProcessor.shutDown();
+		staticcount();
 	}
 }

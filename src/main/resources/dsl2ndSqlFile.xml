@@ -34,9 +34,9 @@
                         {   ## 增量检索范围，可以是时间范围，也可以是数字范围，这里采用的是数字增量字段
                             "range": {
                                 
-                                "time": {
-                                    "gt": #[time],
-                                    "lte": #[time__endTime]
+                                "collecttime": {
+                                    "gt": #[collecttime],
+                                    "lte": #[collecttime__endTime]
                                 }
                                 
 
@@ -303,5 +303,21 @@ delete数据sql
         delete from cityperson1 where rowNo = #[rowNo]
          ]]>
     </property>
+
+    <property name="sumCount">
+        <![CDATA[
+        {
+          "size": 0,
+          "aggs": {
+            "total_count": {
+              "sum": {
+                "field": "count"
+              }
+            }
+          }
+        }
+         ]]>
+    </property>
+     
 
 </properties>

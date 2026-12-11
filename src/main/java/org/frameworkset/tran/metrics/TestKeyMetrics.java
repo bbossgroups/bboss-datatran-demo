@@ -15,13 +15,18 @@ package org.frameworkset.tran.metrics;
  * limitations under the License.
  */
 
+import org.frameworkset.elasticsearch.ElasticSearchHelper;
 import org.frameworkset.elasticsearch.bulk.*;
+import org.frameworkset.elasticsearch.client.ClientInterface;
+import org.frameworkset.elasticsearch.entity.ESAggDatas;
+import org.frameworkset.elasticsearch.entity.SingleLongAggHit;
 import org.frameworkset.tran.metrics.entity.KeyMetric;
 import org.frameworkset.tran.metrics.entity.MapData;
 import org.frameworkset.tran.metrics.entity.MetricKey;
 import org.frameworkset.tran.metrics.job.KeyMetricBuilder;
 import org.frameworkset.tran.metrics.job.Metrics;
 import org.frameworkset.tran.metrics.job.builder.MetricBuilder;
+import org.frameworkset.util.concurrent.IntegerCount;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,6 +45,12 @@ import static java.lang.Thread.sleep;
 public class TestKeyMetrics {
 	private static Logger logger = LoggerFactory.getLogger(TestKeyMetrics.class);
 	public static void main(String[] args){
+		//指标计算
+		metrics(  );
+		//稽核数据
+//		staticcount();
+	}
+	public static void metrics(  ){
 		//定义Elasticsearch数据入库BulkProcessor批处理组件构建器
 		BulkProcessorBuilder bulkProcessorBuilder = new BulkProcessorBuilder();
 		bulkProcessorBuilder.setBlockedWaitTimeout(-1)//指定bulk工作线程缓冲队列已满时后续添加的bulk处理排队等待时间，如果超过指定的时候bulk将被拒绝处理，单位：毫秒，默认为0，不拒绝并一直等待成功为止
@@ -54,6 +65,7 @@ public class TestKeyMetrics {
 				.setBulkRejectMessage("detail bulkprocessor")//bulk处理操作被每被拒绝WarnMultsRejects次（1000次），在日志文件中输出拒绝告警信息提示前缀
 				.setElasticsearch("default")//指定明细Elasticsearch集群数据源名称，bboss可以支持多数据源
 				.setFilterPath(BulkConfig.ERROR_FILTER_PATH)
+				.setRefresh("true")
 				.addBulkInterceptor(new BulkInterceptor() {
 					public void beforeBulk(BulkCommand bulkCommand) {
 
@@ -125,7 +137,9 @@ public class TestKeyMetrics {
 
 		keyMetrics.init();
 		long startTime = System.currentTimeMillis();
-		long times = 10l * 60l * 1000l;
+		IntegerCount integerCount = new IntegerCount();
+		long times = 1l * 30l * 1000l;
+		
 		//模拟并发（10线程）产生数据，并持续运行10分钟
 		Runnable runnable = new Runnable() {
 			@Override
@@ -138,6 +152,7 @@ public class TestKeyMetrics {
 						data.put("name","Jack_" + i);
 						mapData.setData(data);
 						keyMetrics.map(mapData);
+						integerCount.increament();
 					}
 					try {
 						sleep(1000l);
@@ -165,7 +180,27 @@ public class TestKeyMetrics {
 				e.printStackTrace();
 			}
 		});
+		
+		logger.info("总记录数：{}",integerCount.getTotalCount());
 		//强制刷指标数据
 		keyMetrics.forceFlush(true,true);
+		keyMetrics.stopMetrics();
+		bulkProcessor.shutDown();
+		staticcount();
+	}
+	
+	
+	
+	public static void staticcount(){
+		
+		ClientInterface clientInterface = ElasticSearchHelper.getConfigRestClientUtil("dsl2ndSqlFile.xml");
+		Map params = null;//单值聚合统计条件参数
+		//一行代码，执行服务基数统计
+		ESAggDatas<SingleLongAggHit> response = clientInterface.searchAgg("vops-testkeymetrics/_search","sumCount",params,SingleLongAggHit.class,"total_count");
+		SingleLongAggHit aggHitList = response.getSingleAggData();
+		long value = aggHitList.getValue();
+		long totalSize = response.getTotalSize();//总访问量
+		
+		logger.info("Elasticsearch vops-testkeymetrics总记录数：{}",value);
 	}
 }
